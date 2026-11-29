@@ -5,7 +5,6 @@ import { consumeOAuthState, generateStateId, saveSessionHandoff } from '../../..
 
 const AUTH_URL = process.env.NEXT_PUBLIC_AUTH_URL ?? 'http://localhost:4001';
 const CLIENT_ID = process.env.NEXT_PUBLIC_CLIENT_ID ?? 'bagdja-website';
-const CLIENT_SECRET = process.env.OAUTH_CLIENT_SECRET ?? '';
 const REDIRECT_URI =
   process.env.NEXT_PUBLIC_REDIRECT_URI ?? 'http://localhost:5005/auth/callback';
 
@@ -46,7 +45,6 @@ export async function GET(request: NextRequest) {
         code,
         redirect_uri: REDIRECT_URI,
         client_id: CLIENT_ID,
-        client_secret: CLIENT_SECRET,
         code_verifier: codeVerifier,
       }),
     });
