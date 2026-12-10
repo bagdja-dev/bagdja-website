@@ -5,6 +5,10 @@ import { usePathname } from 'next/navigation';
 
 const VISITOR_KEY_PREFIX = 'bagdja-analytics-session:';
 const SOURCE_KEY_PREFIX = 'bagdja-analytics-source:';
+/** Penanda "perangkat tim" (permanen per browser & domain). Hanya berisi `1`, bukan identitas. */
+const TEAM_DEVICE_KEY_PREFIX = 'bagdja-analytics-team-device:';
+/** Parameter URL dari tombol Studio: `1` = tandai perangkat ini, `0` = hapus tanda. */
+export const TEAM_DEVICE_PARAM = 'bagdja_team_device';
 const CTA_LABEL_PATTERN = /pesan|beli|booking|reservasi|penawaran|hubungi|konsultasi|whatsapp|daftar|jadwalkan|order|checkout|contact|buy|book/i;
 
 type AnalyticsEventType = 'page_view' | 'cta_click';
@@ -32,6 +36,51 @@ function getSessionValue(key: string, create: () => string): string {
   } catch {
     return create();
   }
+}
+
+function isTeamDevice(slug: string): boolean {
+  try {
+    return localStorage.getItem(`${TEAM_DEVICE_KEY_PREFIX}${slug}`) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function showTeamDeviceNotice(message: string): void {
+  const notice = document.createElement('div');
+  notice.setAttribute('role', 'status');
+  notice.textContent = message;
+  notice.style.cssText =
+    'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;max-width:90vw;' +
+    'padding:10px 16px;border-radius:10px;background:#18181b;color:#fff;font:500 14px/1.4 system-ui,sans-serif;' +
+    'box-shadow:0 8px 24px rgba(0,0,0,.25)';
+  document.body.appendChild(notice);
+  window.setTimeout(() => notice.remove(), 5000);
+}
+
+/**
+ * Terapkan `?bagdja_team_device=1|0` dari tombol Studio sebelum event pertama dikirim, lalu buang
+ * parameternya dari URL. Siapa pun bisa menandai browsernya sendiri — akibatnya hanya kunjungannya
+ * sendiri yang dihitung internal.
+ */
+function applyTeamDeviceParam(slug: string): void {
+  const url = new URL(window.location.href);
+  const value = url.searchParams.get(TEAM_DEVICE_PARAM);
+  if (value !== '1' && value !== '0') return;
+  try {
+    const key = `${TEAM_DEVICE_KEY_PREFIX}${slug}`;
+    if (value === '1') localStorage.setItem(key, '1');
+    else localStorage.removeItem(key);
+    showTeamDeviceNotice(
+      value === '1'
+        ? 'Perangkat ini ditandai sebagai perangkat tim. Kunjungan dari browser ini dihitung internal di statistik.'
+        : 'Tanda perangkat tim dihapus. Kunjungan dari browser ini kembali dihitung organik.',
+    );
+  } catch {
+    showTeamDeviceNotice('Browser memblokir penyimpanan lokal, perangkat ini tidak bisa ditandai.');
+  }
+  url.searchParams.delete(TEAM_DEVICE_PARAM);
+  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
 }
 
 function getVisitorId(slug: string): string {
@@ -94,7 +143,9 @@ export function WebsiteAnalyticsTracker({ websiteSlug }: { websiteSlug: string }
   const lastTrackedPath = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!websiteSlug || isTrackingDisabled()) return;
+    if (!websiteSlug) return;
+    applyTeamDeviceParam(websiteSlug);
+    if (isTrackingDisabled()) return;
     const pagePath = normalizedPagePath(window.location.pathname || pathname || '/', websiteSlug);
     if (!pagePath || lastTrackedPath.current === pagePath) return;
     lastTrackedPath.current = pagePath;
@@ -138,6 +189,7 @@ function sendEvent(websiteSlug: string, eventType: AnalyticsEventType, pagePath:
     page_path: pagePath,
     source: getSource(websiteSlug),
     ...(label ? { label } : {}),
+    ...(isTeamDevice(websiteSlug) ? { internal: true } : {}),
   };
   return fetch(`/api/public/analytics/${encodeURIComponent(websiteSlug)}`, {
     method: 'POST',
