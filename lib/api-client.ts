@@ -50,8 +50,12 @@ export interface ApiWebsite {
   template_trial_active?: boolean;
   template: ApiWebsiteTemplate | null;
   tagline: string | null;
+  /** Deskripsi usaha (identitas tenant), meta description cadangan untuk SEO. */
+  description?: string | null;
   logo_url: string | null;
   login_background_url?: string | null;
+  /** Ikon situs persegi (favicon & ikon hasil Google). Kosong = logo dijadikan persegi. */
+  favicon_url?: string | null;
   whatsapp: string | null;
   phone: string | null;
   email: string | null;
