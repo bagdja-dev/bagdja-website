@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 
 import { CartProvider } from '../../../../lib/cart';
+import { websiteSeoDescription } from '../../../../lib/content-seo';
 import { getAuthViewState } from '../../../../lib/auth-view';
 import { loadTenant } from '../../../../lib/tenant-loader';
 import WebsiteInactiveNotice from '../../../../components/website-inactive-notice';
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
 
   return {
     title: { absolute: `${category.label} · ${tenant.website.name}` },
-    description: tenant.website.tagline ?? undefined,
+    description: websiteSeoDescription(tenant.website),
   };
 }
 

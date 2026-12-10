@@ -36,6 +36,14 @@ export function tenantCanonicalUrl(
   return new URL(path.startsWith('/') ? path : `/${path}`, tenantOrigin).toString();
 }
 
+/**
+ * Deskripsi identitas website untuk mesin pencari: deskripsi usaha, lalu tagline.
+ * Dipakai bila halaman tidak punya deskripsi SEO sendiri.
+ */
+export function websiteSeoDescription(website: { description?: string | null; tagline?: string | null }): string | undefined {
+  return website.description?.trim() || website.tagline?.trim() || undefined;
+}
+
 export function contentMetadata({
   slug,
   path,
@@ -83,6 +91,64 @@ export function contentMetadata({
   };
   if (description) metadata.description = description;
   return metadata;
+}
+
+const SOCIAL_PROFILE_BASE: Record<string, string> = {
+  instagram: 'https://www.instagram.com/',
+  facebook: 'https://www.facebook.com/',
+  tiktok: 'https://www.tiktok.com/@',
+};
+
+/** Tautan profil media sosial (URL penuh, atau username yang diubah ke URL profil). */
+function socialProfileUrls(socialLinks: Record<string, unknown> | null | undefined): string[] {
+  const urls: string[] = [];
+  for (const [key, raw] of Object.entries(socialLinks ?? {})) {
+    if (typeof raw !== 'string' || !raw.trim()) continue;
+    const value = raw.trim();
+    if (/^https:\/\//i.test(value)) {
+      urls.push(value);
+      continue;
+    }
+    const base = SOCIAL_PROFILE_BASE[key];
+    const handle = value.replace(/^@/, '');
+    if (base && /^[A-Za-z0-9._-]{1,64}$/.test(handle)) urls.push(`${base}${handle}`);
+  }
+  return Array.from(new Set(urls));
+}
+
+/**
+ * Data terstruktur `Organization` untuk beranda tenant: nama, URL, logo, deskripsi, dan profil
+ * media sosial. Dipakai Google untuk logo & info merek (bukan ikon hasil pencarian — itu favicon).
+ */
+export function organizationJsonLd(
+  slug: string,
+  website: {
+    name: string;
+    description?: string | null;
+    tagline?: string | null;
+    logo_url?: string | null;
+    email?: string | null;
+    phone?: string | null;
+    social_links?: Record<string, unknown> | null;
+    domain?: string | null;
+    domain_verified_at?: string | null;
+  },
+): Record<string, unknown> {
+  const url = tenantCanonicalUrl(slug, '/', website);
+  const description = websiteSeoDescription(website);
+  const sameAs = socialProfileUrls(website.social_links);
+  const logo = website.logo_url?.trim();
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: website.name,
+    url,
+    ...(logo && /^https:\/\//i.test(logo) ? { logo } : {}),
+    ...(description ? { description } : {}),
+    ...(website.email?.trim() ? { email: website.email.trim() } : {}),
+    ...(website.phone?.trim() ? { telephone: website.phone.trim() } : {}),
+    ...(sameAs.length > 0 ? { sameAs } : {}),
+  };
 }
 
 export function jsonLd(value: Record<string, unknown>): string {
