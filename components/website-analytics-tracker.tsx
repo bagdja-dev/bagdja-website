@@ -58,29 +58,61 @@ function showTeamDeviceNotice(message: string): void {
   window.setTimeout(() => notice.remove(), 5000);
 }
 
+/** Pesan ke jendela Studio yang membuka popup penanda. Sama dengan TEAM_DEVICE_MESSAGE di admin. */
+const TEAM_DEVICE_MESSAGE = 'bagdja:team-device';
+
+type TeamDeviceResult = { value: '1' | '0'; ok: boolean };
+
 /**
  * Terapkan `?bagdja_team_device=1|0` dari tombol Studio sebelum event pertama dikirim, lalu buang
  * parameternya dari URL. Siapa pun bisa menandai browsernya sendiri — akibatnya hanya kunjungannya
  * sendiri yang dihitung internal.
  */
-function applyTeamDeviceParam(slug: string): void {
+function applyTeamDeviceParam(slug: string): TeamDeviceResult | null {
   const url = new URL(window.location.href);
   const value = url.searchParams.get(TEAM_DEVICE_PARAM);
-  if (value !== '1' && value !== '0') return;
+  if (value !== '1' && value !== '0') return null;
+  let ok = true;
   try {
     const key = `${TEAM_DEVICE_KEY_PREFIX}${slug}`;
     if (value === '1') localStorage.setItem(key, '1');
     else localStorage.removeItem(key);
-    showTeamDeviceNotice(
-      value === '1'
-        ? 'Perangkat ini ditandai sebagai perangkat tim. Kunjungan dari browser ini dihitung internal di statistik.'
-        : 'Tanda perangkat tim dihapus. Kunjungan dari browser ini kembali dihitung organik.',
-    );
   } catch {
-    showTeamDeviceNotice('Browser memblokir penyimpanan lokal, perangkat ini tidak bisa ditandai.');
+    ok = false;
   }
   url.searchParams.delete(TEAM_DEVICE_PARAM);
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  return { value, ok };
+}
+
+/**
+ * Dibuka sebagai popup dari Studio: kabari Studio lalu tutup jendela ini. Isi pesan bukan rahasia,
+ * Studio sendiri yang memeriksa `event.origin`.
+ */
+function reportTeamDeviceToOpener(result: TeamDeviceResult): boolean {
+  const opener = window.opener as Window | null;
+  if (!opener || opener === window) return false;
+  try {
+    opener.postMessage({ type: TEAM_DEVICE_MESSAGE, value: result.value, ok: result.ok }, '*');
+  } catch {
+    return false;
+  }
+  window.setTimeout(() => window.close(), 150);
+  return true;
+}
+
+function handleTeamDeviceParam(slug: string): boolean {
+  const result = applyTeamDeviceParam(slug);
+  if (!result) return false;
+  if (reportTeamDeviceToOpener(result)) return true;
+  showTeamDeviceNotice(
+    !result.ok
+      ? 'Browser memblokir penyimpanan lokal, perangkat ini tidak bisa ditandai.'
+      : result.value === '1'
+        ? 'Perangkat ini ditandai sebagai perangkat tim. Kunjungan dari browser ini dihitung internal di statistik.'
+        : 'Tanda perangkat tim dihapus. Kunjungan dari browser ini kembali dihitung organik.',
+  );
+  return true;
 }
 
 function getVisitorId(slug: string): string {
@@ -144,7 +176,11 @@ export function WebsiteAnalyticsTracker({ websiteSlug }: { websiteSlug: string }
 
   useEffect(() => {
     if (!websiteSlug) return;
-    applyTeamDeviceParam(websiteSlug);
+    // Membuka website hanya untuk menandai perangkat bukan kunjungan sungguhan: jangan dicatat.
+    if (handleTeamDeviceParam(websiteSlug)) {
+      lastTrackedPath.current = normalizedPagePath(window.location.pathname || pathname || '/', websiteSlug);
+      return;
+    }
     if (isTrackingDisabled()) return;
     const pagePath = normalizedPagePath(window.location.pathname || pathname || '/', websiteSlug);
     if (!pagePath || lastTrackedPath.current === pagePath) return;
