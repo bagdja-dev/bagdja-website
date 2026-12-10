@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5003';
 
+/**
+ * IP pengunjung asli dari reverse proxy (Traefik) di depan renderer. Diteruskan ke API lewat
+ * `x-bagdja-client-ip` — API hanya memakainya untuk HMAC jaringan & IP tersamar (tidak disimpan mentah).
+ */
+function visitorIp(request: NextRequest): string | null {
+  const candidate = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip')?.trim() || request.ip;
+  return candidate && candidate.length <= 64 && /^[0-9a-fA-F:.[\]]+$/.test(candidate) ? candidate : null;
+}
+
 export async function POST(request: NextRequest, { params }: { params: { slug: string } }) {
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(params.slug)) {
     return NextResponse.json({ message: 'Invalid website slug' }, { status: 400 });
@@ -39,7 +48,10 @@ export async function POST(request: NextRequest, { params }: { params: { slug: s
       `${API_BASE}/api/public/sites/${encodeURIComponent(params.slug)}/analytics/events`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(visitorIp(request) ? { 'X-Bagdja-Client-Ip': visitorIp(request) as string } : {}),
+        },
         body,
         cache: 'no-store',
       },
