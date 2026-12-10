@@ -121,6 +121,15 @@ export async function middleware(request: NextRequest) {
   // W1: route auth (/auth/*) TIDAK boleh di-rewrite jadi slug tenant —
   // dilayani di host asal (localhost / custom domain) supaya callback OAuth
   // dan login jalan di domain tempat user memulai.
+  // Favicon host platform/lokal (bukan tenant) tidak di-rewrite atau di-redirect ke subdomain.
+  // Di subdomain/custom domain tenant, `/favicon.ico` jatuh ke rewrite biasa → `/{slug}/favicon.ico`.
+  if (
+    request.nextUrl.pathname === '/favicon.ico' &&
+    (!hostname || LOCAL_HOSTS.has(hostname) || hostname === PLATFORM_HOST)
+  ) {
+    return NextResponse.next();
+  }
+
   if (request.nextUrl.pathname.startsWith('/auth/')) {
     return NextResponse.next();
   }
@@ -203,5 +212,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next|api|favicon.ico).*)'],
+  // `favicon.ico` ikut diproses: di subdomain/custom domain tenant di-rewrite ke ikon situs tenant.
+  matcher: ['/((?!_next|api).*)'],
 };

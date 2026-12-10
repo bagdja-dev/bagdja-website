@@ -3,6 +3,8 @@ import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 
 import { getWebsiteBySlug } from '../../lib/api-client';
+import { websiteSeoDescription } from '../../lib/content-seo';
+import { hasSiteIcon, SITE_ICON_SIZE } from '../../lib/site-icon';
 import { TemplateLocaleProvider } from '../../components/templates/shared/template-locale';
 import { resolveTemplateLocale } from '../../components/templates/shared/template-locale-core';
 import { getAuthViewState } from '../../lib/auth-view';
@@ -20,22 +22,39 @@ interface TenantLayoutProps {
 }
 
 /**
- * Favicon browser per-tenant = logo yang di-set tenant di admin CMS
- * (`website.logo_url`). Dipasang sekali di sini (bukan di tiap page.tsx)
+ * Metadata dasar semua halaman tenant = identitas tenant, menggantikan default
+ * root layout yang bermerek Bagdja ("Bagdja Website", "%s · Bagdja", "Website UMKM
+ * yang dibuat dengan Bagdja Website Builder."). Halaman yang punya judul/deskripsi
+ * sendiri tetap menimpa nilai ini.
+ *
+ * Favicon browser per-tenant = ikon situs persegi `/site-icon.png` (lib/site-icon.tsx):
+ * `favicon_url` dari Studio, atau logo yang dijadikan persegi — syarat Google untuk ikon di hasil
+ * pencarian. URL-nya di domain tenant sendiri (stabil). Dipasang sekali di sini (bukan di tiap page.tsx)
  * karena Next.js App Router meng-override penuh `icons` milik parent kalau
  * child mendefinisikan `icons` sendiri — page-page tenant saat ini hanya
  * set `title`/`description`, jadi tidak akan menimpa ini.
  */
 export async function generateMetadata({ params }: TenantLayoutProps): Promise<Metadata> {
   const website = await getWebsiteBySlug(params.website_slug);
-  if (!website?.logo_url) return {};
+  if (!website) return {};
 
+  const description = websiteSeoDescription(website);
   return {
-    icons: {
-      icon: website.logo_url,
-      shortcut: website.logo_url,
-      apple: website.logo_url,
-    },
+    title: { default: website.name, template: `%s · ${website.name}` },
+    // null = jangan warisi deskripsi Bagdja dari root layout; Google menyusun snippet dari isi halaman.
+    description: description ?? null,
+    ...(hasSiteIcon(website)
+      ? (() => {
+          const iconUrl = `${resolveTenantLinkBase(website.slug)}/site-icon.png`;
+          return {
+            icons: {
+              icon: [{ url: iconUrl, sizes: website.favicon_url ? undefined : `${SITE_ICON_SIZE}x${SITE_ICON_SIZE}` }],
+              shortcut: iconUrl,
+              apple: iconUrl,
+            },
+          };
+        })()
+      : {}),
   };
 }
 

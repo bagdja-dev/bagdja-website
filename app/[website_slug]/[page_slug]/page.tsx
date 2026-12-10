@@ -4,7 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 
 import { getPageBySlug, getWebsiteBySlug } from '../../../lib/api-client';
 import { CartProvider } from '../../../lib/cart';
-import { contentMetadata } from '../../../lib/content-seo';
+import { contentMetadata, websiteSeoDescription } from '../../../lib/content-seo';
 import { loadTenantPageView } from '../../../lib/tenant-page-view';
 import WebsiteInactiveNotice from '../../../components/website-inactive-notice';
 import { resolveExternalPageUrl } from '../../../lib/template-data';
@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: TenantSubPageProps): Promise<
     slug: params.website_slug,
     path: `/${page.slug}`,
     title: page.seo_title?.trim() || `${page.title} · ${website.name}`,
-    description: page.seo_description?.trim() || website.tagline,
+    description: page.seo_description?.trim() || websiteSeoDescription(website),
     image: page.seo_image?.trim() || website.logo_url,
     noIndex: page.seo_no_index,
     website,
