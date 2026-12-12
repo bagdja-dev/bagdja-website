@@ -67,6 +67,19 @@ export interface ApiWebsite {
   pages: ApiWebsitePage[];
   /** Fase 5 paywall: true kalau website milik owner yang subscription-nya tidak aktif. */
   subscription_inactive?: boolean;
+  /**
+   * Widget Asisten AI (knowledge-service Fase 2.5). null/absen = tidak dipasang: modul nonaktif, widget dimatikan di
+   * Studio, langganan tidak aktif, atau API versi lama.
+   */
+  ai_assistant?: ApiWebsiteAiAssistant | null;
+}
+
+/** Sama dengan PublicAiAssistantDto di website-api. */
+export interface ApiWebsiteAiAssistant {
+  /** Public key widget (`wk_…`), aman dipublikasikan; origin dibatasi persis di knowledge-service. */
+  widget_key: string;
+  /** URL `widget.js` knowledge-service. */
+  script_url: string;
 }
 
 export interface ApiWebsiteSection {

@@ -14,6 +14,7 @@ import { applyViewerTemplateTrial } from '../../lib/template-trial';
 import { tenantRuntime, tenantTemplateTheme } from '../../lib/tenant-template';
 import { resolveTenantLinkBase } from '../../lib/tenant-link-base';
 import { sanitizeWebsiteTheme } from '../../lib/website-theme';
+import { KnowledgeWidget } from '../../components/knowledge-widget';
 import { WebsiteAnalyticsTracker } from '../../components/website-analytics-tracker';
 
 interface TenantLayoutProps {
@@ -66,10 +67,14 @@ export async function generateMetadata({ params }: TenantLayoutProps): Promise<M
 export default async function TenantLayout({ params, children }: TenantLayoutProps) {
   const locale = resolveTemplateLocale((await headers()).get('accept-language'));
   const publicWebsite = await getWebsiteBySlug(params.website_slug);
+  // Asisten AI (knowledge-service Fase 2.5): null bila modul/widget mati atau langganan tidak aktif.
+  const aiAssistant = publicWebsite?.ai_assistant ?? null;
+  const knowledgeWidget = aiAssistant ? <KnowledgeWidget assistant={aiAssistant} /> : null;
   if (!publicWebsite?.template_runtime && !publicWebsite?.template_trial_active) {
     return (
       <TemplateLocaleProvider locale={locale}>
         <WebsiteAnalyticsTracker websiteSlug={params.website_slug} />
+        {knowledgeWidget}
         {children}
       </TemplateLocaleProvider>
     );
@@ -80,6 +85,7 @@ export default async function TenantLayout({ params, children }: TenantLayoutPro
     return (
       <TemplateLocaleProvider locale={locale}>
         <WebsiteAnalyticsTracker websiteSlug={params.website_slug} />
+        {knowledgeWidget}
         {children}
       </TemplateLocaleProvider>
     );
@@ -119,6 +125,7 @@ export default async function TenantLayout({ params, children }: TenantLayoutPro
   return (
     <TemplateLocaleProvider locale={locale}>
       <WebsiteAnalyticsTracker websiteSlug={params.website_slug} />
+      {knowledgeWidget}
       {shell ?? children}
     </TemplateLocaleProvider>
   );
